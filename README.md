@@ -10,19 +10,36 @@ Image bytes are stored in the database, not just the URLs, because these URLs re
 
 ## Run with Docker (recommended)
 
-Requirements: Docker with Compose v2. Nothing else: the database is embedded and ships with the app.
+Requirements: Docker with Compose v2, and the Docker engine running (for example Docker Desktop, Colima or OrbStack). Nothing else is needed: the database is embedded and ships with the app.
 
 ```bash
+git clone https://github.com/ravmamz/animal_picture_app.git
+cd animal_picture_app
 docker compose up --build -d
 curl http://localhost:3000/health        # {"status":"ok"}
 ```
 
 Then open:
 
-- **UI:** http://localhost:3000/. Pick an animal and a count, fetch pictures, and show the latest one.
-- **API docs (Swagger UI):** http://localhost:3000/api/docs. The raw OpenAPI spec is at `/api/openapi.json`.
+- **UI:** http://localhost:3000/
+- **API docs (Swagger UI):** http://localhost:3000/api/docs. Every endpoint can be tried there with **Try it out**. The raw OpenAPI spec is at `/api/openapi.json`.
 
-Pictures are stored in the `pictures-data` Docker volume, so they survive `docker compose down` / `up`. To wipe them, run `docker compose down -v`.
+### Try it in the UI
+
+1. Click **Show latest cat**. It shows "No cat picture saved yet." because nothing has been saved.
+2. Choose **Bear**, set **Count** to `3`, and click **Fetch & save**. Three different bear pictures appear.
+3. Click **Show latest bear**. It shows the picture with the highest number.
+4. Set **Count** to `11` and click **Fetch & save**. A red error says "count must be at most 10".
+5. Restart the app (`docker compose down && docker compose up -d`), refresh the page, and click **Show latest bear** again. The same picture is still there.
+
+### Stop the app
+
+```bash
+docker compose down        # stop, keep saved pictures
+docker compose down -v     # stop and delete saved pictures
+```
+
+Pictures are stored in the `pictures-data` Docker volume, which is why they survive `docker compose down` / `up`.
 
 If port 3000 is already in use, pick another host port:
 
@@ -36,6 +53,15 @@ Without Compose:
 docker build -t animal-picture-app .
 docker run -d -p 3000:3000 -v animal-pictures:/data animal-picture-app
 ```
+
+### Troubleshooting
+
+| Symptom                                                      | Fix                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Cannot connect to the Docker daemon`                        | The Docker engine is not running. Start Docker Desktop (or `colima start` / OrbStack), then retry.                                                                                                                 |
+| `Bind for 0.0.0.0:3000 failed: port is already allocated`    | Another program uses port 3000. Use `HOST_PORT=3080 docker compose up --build -d` and open http://localhost:3080.                                                                                                  |
+| A fetch shows "download(s) failed", or the API returns `502` | An upstream picture service (cataas.com, place.dog, placebear.com) is slow or down. The app keeps working; retry later, or start it with `PROVIDER_MODE=fake docker compose up -d` to use generated sample images. |
+| Logs                                                         | `docker compose logs -f app`                                                                                                                                                                                       |
 
 ## API
 
@@ -110,7 +136,7 @@ Requirements: Node.js 24 (see `.nvmrc`; Node ≥ 22 works).
 
 ```bash
 npm install
-npm run dev            # start with auto-reload on http://localhost:3000
+npm run dev            # start with auto-reload; open http://localhost:3000 (Ctrl+C to stop)
 npm test               # unit + integration tests (no network needed)
 npm run test:e2e       # Playwright browser tests (no network needed, see below)
 npm run lint           # ESLint
