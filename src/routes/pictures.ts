@@ -40,11 +40,9 @@ function sendImage(res: Response, picture: PictureWithData, cacheControl = IMMUT
     .end(picture.data);
 }
 
+// Schema messages already name the field (e.g. "count must be at least 1").
 function firstIssue(error: z.ZodError): string {
-  const issue = error.issues[0];
-  if (!issue) return 'Invalid request';
-  const path = issue.path.join('.');
-  return path ? `${path}: ${issue.message}` : issue.message;
+  return error.issues[0]?.message ?? 'Invalid request';
 }
 
 export function picturesRouter({ service, repository, maxCount }: PicturesRouterDeps): Router {

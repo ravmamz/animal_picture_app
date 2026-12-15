@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: animal-picture-app:latest
+    ports:
+      - '${HOST_PORT:-3000}:3000'
+    environment:
+      PORT: 3000
+      DB_PATH: /data/pictures.db
+      MAX_COUNT: ${MAX_COUNT:-10}
+      PROVIDER_MODE: ${PROVIDER_MODE:-real}
+      UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:-10000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - pictures-data:/data
+    restart: unless-stopped
+
+volumes:
+  pictures-data:
