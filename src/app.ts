@@ -1,24 +1,31 @@
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
+import type { PictureRepository } from './db/pictureRepository.js';
 import { healthRouter } from './routes/health.js';
+import { picturesRouter } from './routes/pictures.js';
+import type { PictureService } from './services/pictureService.js';
 
 export interface AppDependencies {
   logger: Logger;
+  repository: PictureRepository;
+  service: PictureService;
+  maxCount: number;
 }
 
 /**
  * Builds the Express application. Kept separate from the server entry point
  * so tests can exercise the app without binding a port.
  */
-export function createApp({ logger }: AppDependencies): Express {
+export function createApp({ logger, repository, service, maxCount }: AppDependencies): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
   app.use(express.json({ limit: '10kb' }));
 
-  app.use(healthRouter());
+  app.use(healthRouter(repository));
+  app.use(picturesRouter({ service, repository, maxCount }));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
