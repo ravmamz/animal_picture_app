@@ -1,10 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
+import swaggerUi from 'swagger-ui-express';
 import type { PictureRepository } from './db/pictureRepository.js';
+import { buildOpenApiSpec } from './openapi.js';
 import { healthRouter } from './routes/health.js';
 import { picturesRouter } from './routes/pictures.js';
 import type { PictureService } from './services/pictureService.js';
+
+// Resolves to <project>/public from both src/ (dev, tests) and dist/ (production).
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 export interface AppDependencies {
   logger: Logger;
@@ -26,6 +32,14 @@ export function createApp({ logger, repository, service, maxCount }: AppDependen
 
   app.use(healthRouter(repository));
   app.use(picturesRouter({ service, repository, maxCount }));
+
+  const spec = buildOpenApiSpec(maxCount);
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(spec);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(spec));
+
+  app.use(express.static(PUBLIC_DIR));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });

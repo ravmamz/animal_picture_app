@@ -62,6 +62,8 @@ export class PictureService {
         errors.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
       }
     }
+    // Downloads finish in any order; return pictures in the order they were saved.
+    pictures.sort((a, b) => a.id - b.id);
     return { pictures, errors };
   }
 }

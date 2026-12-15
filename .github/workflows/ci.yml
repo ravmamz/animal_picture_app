@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  docker:
+    name: Docker build & smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and start the container (offline fake images)
+        run: PROVIDER_MODE=fake docker compose up --build -d
+
+      - name: Wait until healthy
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q app)")
+            echo "health: $status"
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Smoke test the API
+        run: |
+          set -euo pipefail
+          curl -fsS http://localhost:3000/health
+          curl -fsS -X POST http://localhost:3000/api/pictures \
+            -H 'Content-Type: application/json' -d '{"animal":"bear","count":2}' | tee /tmp/post.json
+          test "$(jq '.pictures | length' /tmp/post.json)" -eq 2
+          curl -fsS http://localhost:3000/api/pictures/bear/latest
+          curl -fsS -o /dev/null http://localhost:3000/api/pictures/bear/latest/image
+          curl -fsS http://localhost:3000/ | grep -q 'Animal Picture App'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/pictures/cat/latest)" -eq 404
+
+      - name: Data survives a restart
+        run: |
+          set -euo pipefail
+          docker compose down
+          docker compose up -d
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3000/api/pictures/bear/latest && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Container logs
+        if: always()
+        run: docker compose logs app
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

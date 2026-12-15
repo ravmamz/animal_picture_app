@@ -17,6 +17,11 @@ docker compose up --build -d
 curl http://localhost:3000/health        # {"status":"ok"}
 ```
 
+Then open:
+
+- **UI:** http://localhost:3000/. Pick an animal and a count, fetch pictures, and show the latest one.
+- **API docs (Swagger UI):** http://localhost:3000/api/docs. The raw OpenAPI spec is at `/api/openapi.json`.
+
 Pictures are stored in the `pictures-data` Docker volume, so they survive `docker compose down` / `up`. To wipe them, run `docker compose down -v`.
 
 If port 3000 is already in use, pick another host port:
@@ -107,6 +112,7 @@ Requirements: Node.js 24 (see `.nvmrc`; Node ≥ 22 works).
 npm install
 npm run dev            # start with auto-reload on http://localhost:3000
 npm test               # unit + integration tests (no network needed)
+npm run test:e2e       # Playwright browser tests (no network needed, see below)
 npm run lint           # ESLint
 npm run typecheck      # TypeScript type check
 npm run build          # compile to dist/
@@ -119,12 +125,29 @@ Run offline with generated sample images:
 PROVIDER_MODE=fake npm run dev
 ```
 
+### End-to-end tests
+
+The Playwright tests start the app with `PROVIDER_MODE=fake` and an in-memory database, then drive the UI in Chromium. Install the browser once before the first run:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+
+1. **Lint, build & test:** ESLint, Prettier check, type check, build, unit/integration tests, then Playwright E2E tests. The Playwright report is uploaded if they fail.
+2. **Docker build & smoke test:** builds the image with `docker compose`, waits for the container to be healthy, calls the API, and checks that data survives a restart.
+
 ## Project structure
 
 ```
 src/
   server.ts            entry point: wires config, DB, providers, app
   app.ts               Express app factory (used by tests without a port)
+  openapi.ts           OpenAPI spec served at /api/docs
   config.ts            env var parsing and validation
   routes/              HTTP endpoints (pictures, health)
   services/            fetch-and-save logic with limited concurrency
@@ -133,6 +156,9 @@ src/
 tests/
   unit/                providers, repository, concurrency, config
   integration/         HTTP endpoints via supertest + in-memory SQLite
+e2e/                   Playwright UI tests
+public/                simple UI (plain HTML + JS, no build step)
+.github/workflows/     CI pipeline
 docs/PRD.md            product requirements and design decisions
 ```
 

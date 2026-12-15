@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Animal Picture App</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <h1>Animal Picture App</h1>
+
+    <section aria-labelledby="fetch-heading">
+      <h2 id="fetch-heading">Fetch &amp; save pictures</h2>
+      <form id="fetch-form" novalidate>
+        <label>
+          Animal
+          <select id="animal" name="animal">
+            <option value="cat">Cat</option>
+            <option value="dog">Dog</option>
+            <option value="bear">Bear</option>
+          </select>
+        </label>
+        <label>
+          Count
+          <input id="count" name="count" type="number" min="1" max="10" value="1" />
+        </label>
+        <button id="fetch-button" type="submit">Fetch &amp; save</button>
+      </form>
+      <p id="fetch-status" role="status" aria-live="polite"></p>
+      <div id="fetch-results" class="grid" data-testid="fetch-results"></div>
+    </section>
+
+    <section aria-labelledby="latest-heading">
+      <h2 id="latest-heading">Latest saved picture</h2>
+      <div class="buttons">
+        <button type="button" data-latest="cat">Show latest cat</button>
+        <button type="button" data-latest="dog">Show latest dog</button>
+        <button type="button" data-latest="bear">Show latest bear</button>
+      </div>
+      <p id="latest-status" role="status" aria-live="polite"></p>
+      <div id="latest-result" class="grid" data-testid="latest-result"></div>
+    </section>
+
+    <footer>
+      <a href="/api/docs">API documentation</a>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
